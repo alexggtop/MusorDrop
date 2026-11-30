@@ -1,130 +1,483 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MusorDrop</title>
-<script src="https://telegram.org"></script>
-<style>
-body{margin:0;padding:15px;font-family:sans-serif;background:#0f172a;color:#fff;text-align:center}
-.top{display:flex;justify-content:space-between;align-items:center;background:#1e293b;padding:12px 16px;border-radius:14px;margin-bottom:15px}
-.bal{background:#eab308;color:#000;font-weight:bold;padding:6px 12px;border-radius:10px}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:15px}
-.tab{background:#1e293b;border:none;color:#94a3b8;padding:10px;border-radius:10px;font-weight:bold}
-.tab.active{background:#3b82f6;color:#fff}
-.box{background:#1e293b;padding:18px;border-radius:16px;min-height:220px}
-.btn{background:#22c55e;color:#fff;border:none;padding:14px 20px;border-radius:12px;font-size:16px;font-weight:bold;width:100%;margin-top:12px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:240px;margin:15px auto}
-.cell{background:#334155;height:65px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px}
-.res{margin-top:12px;font-weight:bold;min-height:24px;color:#38bdf8}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MusorDrop App</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg: #121214;
+            --card: #1e1e24;
+            --accent: #00e676;
+            --danger: #ff3d57;
+            --gold: #ffca28;
+            --text: #ffffff;
+            --subtext: #8e8e93;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; user-select: none; }
+        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 70px; }
+        
+        /* Шапка */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: var(--card); border-bottom: 1px solid #2c2c35; position: sticky; top: 0; z-index: 10; }
+        .logo { font-weight: 900; font-size: 20px; letter-spacing: 0.5px; background: linear-gradient(45deg, #00e676, #00b0ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .balance-box { background: #2c2c35; padding: 6px 14px; border-radius: 20px; font-weight: bold; display: flex; align-items: center; gap: 6px; font-size: 15px; }
+        .bonus-btn { background: var(--gold); color: #000; border: none; border-radius: 50%; width: 22px; height: 22px; font-weight: bold; cursor: pointer; }
+
+        /* Навигация */
+        .nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); display: flex; justify-content: space-around; padding: 10px 5px; border-top: 1px solid #2c2c35; z-index: 10; }
+        .nav-item { background: none; border: none; color: var(--subtext); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; width: 25%; }
+        .nav-item.active { color: var(--accent); font-weight: bold; }
+        .nav-icon { font-size: 20px; }
+
+        /* Общие блоки игр */
+        .game-container { display: none; padding: 20px; flex-direction: column; gap: 15px; max-width: 500px; margin: 0 auto; width: 100%; }
+        .game-container.active { display: flex; }
+        .screen { background: var(--card); border-radius: 16px; padding: 20px; text-align: center; min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; border: 1px solid #2c2c35; }
+        
+        /* Панель ставок */
+        .controls { background: var(--card); padding: 15px; border-radius: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .bet-row { display: flex; gap: 8px; }
+        input[type="number"] { flex: 1; background: #121214; border: 1px solid #2c2c35; color: #fff; padding: 12px; border-radius: 10px; font-size: 16px; font-weight: bold; outline: none; }
+        .quick-bet { background: #2c2c35; color: #fff; border: none; padding: 0 12px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+        .btn-main { background: var(--accent); color: #000; border: none; padding: 15px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; text-transform: uppercase; transition: 0.1s; }
+        .btn-main:active { transform: scale(0.98); }
+        .btn-main:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-cashout { background: var(--gold); color: #000; }
+
+        /* 1. КРАШ */
+        .crash-mult { font-size: 48px; font-weight: 900; transition: color 0.2s; }
+        .crash-status { color: var(--subtext); font-size: 14px; margin-top: 5px; }
+
+        /* 2. БАШЕНКА */
+        .tower-grid { display: flex; flex-direction: column-reverse; gap: 8px; width: 100%; }
+        .tower-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .tower-cell { background: #2c2c35; height: 42px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; cursor: pointer; border: 1px solid transparent; }
+        .tower-row.active-row .tower-cell { border-color: var(--accent); background: #25382e; }
+        .tower-cell.win { background: var(--accent); color: #000; }
+        .tower-cell.bomb { background: var(--danger); color: #fff; }
+
+        /* 3. КОЛЕСО */
+        .wheel-wrapper { position: relative; width: 200px; height: 200px; margin: 10px auto; }
+        .wheel-pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 18px solid #fff; z-index: 5; }
+        .wheel { width: 100%; height: 100%; border-radius: 50%; border: 6px solid #2c2c35; transition: transform 3s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+            background: conic-gradient(
+                #3a3a45 0deg 90deg,     /* x0 */
+                #00b0ff 90deg 180deg,   /* x1.5 */
+                #3a3a45 180deg 240deg,  /* x0 */
+                #00e676 240deg 300deg,  /* x2 */
+                #3a3a45 300deg 330deg,  /* x0 */
+                #ffca28 330deg 360deg   /* x5 */
+            );
+        }
+        .wheel-legend { display: flex; justify-content: center; gap: 10px; font-size: 12px; margin-top: 10px; flex-wrap: wrap; }
+        .dot { width: 10px; height: 10px; display: inline-block; border-radius: 50%; margin-right: 4px; }
+
+        /* 4. ЛЕСТНИЦА С КАМНЯМИ */
+        .stairs-grid { display: flex; flex-direction: column-reverse; gap: 6px; width: 100%; }
+        .stairs-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+        .stair-step { background: #2c2c35; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; }
+        .stairs-row.active-row .stair-step { border: 1px solid var(--gold); }
+        .stair-step.safe { background: var(--accent); color: #000; }
+        .stair-step.stone { background: var(--danger); }
+
+        .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 14px; opacity: 0; pointer-events: none; transition: 0.3s; z-index: 20; }
+        .toast.show { opacity: 1; }
+    </style>
 </head>
 <body>
-<div class="top">
-  <div><b>🎮 MusorDrop</b></div>
-  <div class="bal">💰 <span id="b">100</span> ⭐</div>
-</div>
-<div class="tabs">
-  <button class="tab active" onclick="tab('upg',this)">⚡ Апгрейд</button>
-  <button class="tab" onclick="tab('min',this)">💣 Мины</button>
-  <button class="tab" onclick="tab('lad',this)">🪜 Лесенка</button>
-  <button class="tab" onclick="tab('pvp',this)">⚔️ PvP</button>
-  <button class="tab" onclick="tab('gft',this)">🎁 Бонус</button>
-  <button class="tab" onclick="tab('wdr',this)">⭐ Вывод</button>
-</div>
-<div class="box" id="box"></div>
-<script>
-const tg=window.Telegram.WebApp; tg.expand();
-let b=100;
-function upd(){document.getElementById('b').innerText=b}
-function tab(t,el){
-  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-  if(el)el.classList.add('active');
-  const box=document.getElementById('box');
-  if(t=='upg') box.innerHTML=`<h3>⚡ Апгрейд (шанс 50%)</h3><p>Ставка: 20 ⭐ ➔ Выигрыш: 40 ⭐</p><button class="btn" onclick="playUpg()">Крутить (20 ⭐)</button><div class="res" id="r"></div>`;
-  if(t=='min'){
-    let g=''; for(let i=0;i<9;i++) g+=`<div class="cell" onclick="playMin(this)">❓</div>`;
-    box.innerHTML=`<h3>💣 Мины (ставка 10 ⭐)</h3><div class="grid">${g}</div><div class="res" id="r"></div>`;
-  }
-  if(t=='lad') box.innerHTML=`<h3>🪜 Лесенка (ставка 15 ⭐)</h3><p>Рискни и умножь ставку x2!</p><button class="btn" onclick="playLad()">Шагнуть вверх (15 ⭐)</button><div class="res" id="r"></div>`;
-  if(t=='pvp') box.innerHTML=`<h3>⚔️ PvP Дуэль (ставка 25 ⭐)</h3><p>Банк комнаты: 50 ⭐</p><button class="btn" onclick="playPvp()">Найти соперника (25 ⭐)</button><div class="res" id="r"></div>`;
-  if(t=='gft') box.innerHTML=`<h3>🎁 Подарки и бонусы</h3><p>Забери бесплатные звёзды для теста</p><button class="btn" onclick="b+=50;upd();document.getElementById('r').innerText='🎁 +50 ⭐ начислено!'">Забрать +50 ⭐</button><div class="res" id="r"></div>`;
-  if(t=='wdr') box.innerHTML=`<h3>⭐ Вывод средств</h3><p>Раздел в разработке (скоро добавим!)</p>`;
+
+    <div class="header">
+        <div class="logo">🗑️ MusorDrop</div>
+        <div class="balance-box">
+            <span id="balance">1000</span> 🪙
+            <button class="bonus-btn" onclick="addFreeCoins()" title="Пополнить">+ </button>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Сообщение</div>
+
+    <!-- 1. ИГРА КРАШ -->
+    <div id="game-crash" class="game-container active">
+        <div class="screen">
+            <div class="crash-mult" id="crash-mult">1.00x</div>
+            <div class="crash-status" id="crash-status">Сделайте ставку для запуска</div>
+        </div>
+        <div class="controls">
+            <div class="bet-row">
+                <input type="number" id="crash-bet" value="50" min="10">
+                <button class="quick-bet" onclick="setBet('crash-bet', 0.5)">½</button>
+                <button class="quick-bet" onclick="setBet('crash-bet', 2)">2x</button>
+            </div>
+            <button class="btn-main" id="crash-btn" onclick="handleCrash()">Запустить ракету 🚀</button>
+        </div>
+    </div>
+
+    <!-- 2. ИГРА БАШЕНКА -->
+    <div id="game-tower" class="game-container">
+        <div class="screen" style="padding: 12px;">
+            <div class="tower-grid" id="tower-grid"></div>
+        </div>
+        <div class="controls">
+            <div class="bet-row">
+                <input type="number" id="tower-bet" value="50" min="10">
+                <button class="quick-bet" onclick="setBet('tower-bet', 0.5)">½</button>
+                <button class="quick-bet" onclick="setBet('tower-bet', 2)">2x</button>
+            </div>
+            <button c lass="btn-main" id="tower-btn" onclick="startOrCashoutTower()">Начать игру 🏰</button>
+        </div>
+    </div>
+
+    <!-- 3. ИГРА КОЛЕСО -->
+    <div id="game-wheel" class="game-container">
+        <div class="screen">
+            <div class="wheel-wrapper">
+                <div class="wheel-pointer"></div>
+                <div class="wheel" id="wheel"></div>
+            </div>
+            <div class="wheel-legend">
+                <span><i class="dot" style="background:#3a3a45"></i>0x</span>
+                <span><i class="dot" style="background:#00b0ff"></i>1.5x</span>
+                <span><i class="dot" style="background:#00e676"></i>2x</span>
+                <span><i class="dot" style="background:#ffca28"></i>5x</span>
+            </div>
+        </div>
+        <div class="controls">
+            <div class="bet-row">
+                <input type="number" id="wheel-bet" value="50" min="10">
+                <button class="quick-bet" onclick="setBet('wheel-bet', 0.5)">½</button>
+                <button class="quick-bet" onclick="setBet('wheel-bet', 2)">2x</button>
+            </div>
+            <button class="btn-main" id="wheel-btn" onclick="spinWheel()">Крутить колесо 🎡</button>
+        </div>
+    </div>
+
+    <!-- 4. ИГРА ЛЕСТНИЦА С КАМНЯМИ -->
+    <div id="game-stairs" class="game-container">
+        <div class="screen" style="padding: 12px;">
+            <div class="stairs-grid" id="stairs-grid"></div>
+        </div>
+        <div class="controls">
+            <div class="bet-row">
+                <input type="number" id="stairs-bet" value="50" min="10">
+                <button class="quick-bet" onclick="setBet('stairs-bet', 0.5)">½</button>
+                <button class="quick-bet" onclick="setBet('stairs-bet', 2)">2x</button>
+            </div>
+            <button class="btn-main" id="stairs-btn" onclick="startOrCashoutStairs()">Идти по лестнице 🪜</button>
+        </div>
+    </div>
+
+    <!-- Нижнее меню -->🚀Краш
+
+
+🏰Башенка
+
+
+🎡Колесо
+
+
+🪨Лестница
+
+
+// Инициализация Telegram Web App
+const tg = window.Telegram.WebApp;
+tg.expand();
+tg.ready();
+// Баланс (сохраняется в памяти телефона)
+let balance = parseFloat(localStorage.getItem('musordrop_bal')) || 1000;
+const balEl = document.getElementById('balance');
+function updateBalance(amount) {
+balance = Math.max(0, Math.round((balance + amount) * 100) / 100);
+balEl.innerText = balance;
+localStorage.setItem('musordrop_bal', balance);
 }
-function playUpg(){
-  if(b<20)return alert('Не хватает ⭐!'); b-=20;
-  if(Math.random()>0.5){b+=40;document.getElementById('r').innerText='🎉 Зашло! +40 ⭐'}
-  else{document.getElementById('r').innerText='💥 Сгорело! -20 ⭐'} upd();
+updateBalance(0);
+function addFreeCoins() {
+if (balance < 100) {
+updateBalance(500);
+showToast("Выдан бонус +500 🪙!");
+} else {
+showToast("Бонус доступен при балансе ниже 100 🪙");
 }
-function playMin(el){
-  if(el.innerText!='❓')return;
-  if(b<10)return alert('Не хватает ⭐!'); b-=10;
-  if(Math.random()>0.3){b+=20;el.innerText='💎';document.getElementById('r').innerText='💎 Кристалл! +20 ⭐'}
-  else{el.innerText='💣';document.getElementById('r').innerText='💥 БАБАХ! Мина (-10 ⭐)'} upd();
 }
-function playLad(){
-  if(b<15)return alert('Не хватает ⭐!'); b-=15;
-  if(Math.random()>0.45){b+=30;document.getElementById('r').innerText='🧗 Успех! +30 ⭐'}
-  else{document.getElementById('r').innerText='🪨 Ступенька сломалась (-15 ⭐)'} upd();
+function showToast(msg) {
+const t = document.getElementById('toast');
+t.innerText = msg;
+t.classList.add('show');
+setTimeout(() => t.classList.remove('show'), 2500);
 }
-function playPvp(){
-  if(b<25)return alert('Не хватает ⭐!'); b-=25;
-  if(Math.random()>0.5){b+=50;document.getElementById('r').innerText='🏆 Победа в дуэли! +50 ⭐'}
-  else{document.getElementById('r').innerText='💀 Поражение (-25 ⭐)'} upd();
+function setBet(inputId, mult) {
+const inp = document.getElementById(inputId);
+let val = Math.floor(parseFloat(inp.value || 10) * mult);
+if (val < 10) val = 10;
+if (val > balance) val = Math.floor(balance);
+inp.value = val;
 }
-tab('upg');
-</script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MusorDrop</title>
-<script src="https://telegram.org"></script>
-<style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
-body{background:#131629;color:#fff;padding:12px 14px 75px;user-select:none}
-.hdr,.bal-box,.live,.drop-bar,.card-row,.target-item{display:flex;align-items:center}
-.hdr,.inp-box,.target-item{justify-content:space-between}
-.hdr{margin-bottom:10px}
-.logo{font-size:22px;font-weight:800;color:#f59e0b}
-.bal-box,.live,.card-row{gap:8px}
-.bal{background:#1e233d;padding:7px 12px;border-radius:12px;font-weight:700;font-size:15px}
-.topup{background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;color:#fff;padding:8px 14px;border-radius:12px;font-weight:700}
-.live{font-size:12px;color:#94a3b8;margin-bottom:10px}
-.dot{width:8px;height:8px;background:#22c55e;border-radius:50%;box-shadow:0 0 8px #22c55e}
-.drop-bar{background:#1a1f36;border:1px dashed #2e365c;border-radius:14px;padding:10px;gap:10px;margin-bottom:12px}
-.trophy{background:#2d2a1e;color:#f59e0b;padding:6px 10px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
-.drop-txt{font-size:12px;color:#64748b}
-.wheel-wrap{position:relative;width:200px;height:200px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center}
-.ring{width:190px;height:190px;border-radius:50%;border:14px solid #252b48;display:flex;align-items:center;justify-content:center;transition:transform 2s cubic-bezier(.15,.85,.35,1)}
-.ring-inner{width:130px;height:130px;border-radius:50%;background:#181c33;border:2px solid #2b3254;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.pointer{position:absolute;bottom:0;font-size:20px;color:#f59e0b}
-.chance{text-align:center;font-size:18px;color:#94a3b8;margin-bottom:12px}
-.chance b{font-size:28px;color:#fff}
-.cards{display:grid;grid-template-columns:1fr 28px 1fr;align-items:center;gap:6px;margin-bottom:10px}
-.card,.game-card{background:#1b2038;border-radius:14px;padding:10px}
-.game-card{padding:15px;margin-bottom:12px}
-.card small{color:#64748b;font-size:11px;display:block;margin-bottom:4px}
-.icon-sq,.arrow{border-radius:10px;background:#262d4d;display:flex;align-items:center;justify-content:center}
-.icon-sq{width:34px;height:34px;font-size:18px}
-.arrow{width:28px;height:28px;border-radius:50%;color:#94a3b8}
-.inp-box{flex:1;background:#1b2038;border-radius:14px;padding:8px 12px;display:flex;align-items:center;margin-bottom:10px}
-.inp-box input{background:none;border:none;color:#fff;font-size:16px;font-weight:700;width:100px;outline:none}
-.max-btn{background:#2a3154;border:none;color:#cbd5e1;padding:6px 10px;border-radius:8px;font-weight:700;font-size:12px}
-.main-btn{width:100%;padding:14px;border-radius:16px;border:none;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:16px;font-weight:800}
-.nav{position:fixed;bottom:0;left:0;right:0;background:#181c33;border-top:1px solid #252b48;display:grid;grid-template-columns:repeat(4,1fr);padding:8px 6px}
-.nav button{background:none;border:none;color:#64748b;font-size:12px;font-weight:700;padding:8px 4px;border-radius:12px}
-.nav button.act{background:#262d4d;color:#fff}
-.page{display:none}.page.act{display:block}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:210px;margin:10px auto}
-.cell{background:#262d4d;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
-.modal-box{background:#1b2038;padding:18px;border-radius:18px;width:100%;max-width:340px}
-.target-item{background:#262d4d;padding:12px;border-radius:12px;margin-top:8px}
-.res{text-align:center;margin-top:8px;font-weight:700;color:#38bdf8}
-</style>
-</head>
-<body>
+function switchTab(game, btn) {
+document.querySelectorAll('.game-container').forEach(el => el.classList.remove('active'));
+document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+document.getElementById('game-' + game).classList.add('active');
+btn.classList.add('active');
+if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+}
+// ================= 1. ЛОГИКА КРАШ =================
+let crashRunning = false;
+let crashInterval;
+let currentMult = 1.00;
+let targetCrash = 1.00;
+let crashBetAmount = 0;
+function handleCrash() {
+const btn = document.getElementById('crash-btn');
+const multEl = document.getElementById('crash-mult');
+const statusEl = document.getElementById('crash-status');
+if (!crashRunning) {
+const bet = parseFloat(document.getElementById('crash-bet').value);
+if (isNaN(bet) || bet < 10 || bet > balance) return showToast("Некорректная ставка!");
+updateBalance(-bet);
+crashBetAmount = bet;
+crashRunning = true;
+currentMult = 1.00;
+// Генерация точки краша (шанс моментального краша ~10%)
+targetCrash = Math.random() < 0.1 ? 1.00 : (1 / (1 - Math.random() * 0.92)).toFixed(2);
+if (targetCrash > 25) targetCrash = 25.00;
+multEl.style.color = "#fff";
+statusEl.innerText = "Ракета летит...";
+btn.classList.add('btn-cashout');
+crashInterval = setInterval(() => {
+currentMult += 0.01 + (currentMult * 0.012);
+multEl.innerText = currentMult.toFixed(2) + "x";
+btn.innerText = Забрать ${(crashBetAmount * currentMult).toFixed(0)} 🪙;
+if (currentMult >= targetCrash) {
+clearInterval(crashInterval);
+crashRunning = false;
+multEl.innerText = targetCrash + "x";
+multEl.style.color = "var(--danger)";
+statusEl.innerText = "💥 БУМ! Ракета взорвалась";
+btn.classList.remove('btn-cashout');
+btn.innerText = "Запустить ракету 🚀";
+if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+}
+}, 60);
+} else {
+// Забрать выигрыш
+clearInterval(crashInterval);
+crashRunning = false;
+const win = crashBetAmount * currentMult;
+updateBalance(win);
+multEl.style.color = "var(--accent)";
+statusEl.innerText = Вы забрали +${win.toFixed(0)} 🪙!;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Запустить ракету 🚀";
+if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+}
+}
+// ================= 2. ЛОГИКА БАШЕНКИ =================
+const towerMults = [1.4, 2.0, 2.9, 4.2, 6.0];
+let towerActive = false;
+let towerLevel = 0;
+let towerBet = 0;
+let towerBombs = [];
+function renderTower() {
+const grid = document.getElementById('tower-grid');
+grid.innerHTML = '';
+for (let r = 0; r < 5; r++) {
+const row = document.createElement('div');
+row.className = 'tower-row' + (towerActive && r === towerLevel ? ' active-row' : '');
+for (let c = 0; c < 3; c++) {
+const cell = document.createElement('div');
+cell.className = 'tower-cell';
+cell.innerText = x${towerMults[r]};
+cell.onclick = () => clickTowerCell(r, c, cell);
+row.appendChild(cell);
+}
+grid.appendChild(row);
+}
+}
+renderTower();
+func tion startOrCashoutTower() {
+const btn = document.getElementById('tower-btn');
+if (!towerActive) {
+const bet = parseFloat(document.getElementById('tower-bet').value);
+if (isNaN(bet) || bet < 10 || bet > balance) return showToast("Некорректная ставка!");
+updateBalance(-bet);
+towerBet = bet;
+towerActive = true;
+towerLevel = 0;
+towerBombs = Array.from({length: 5}, () => Math.floor(Math.random() * 3));
+btn.innerText = "Выберите ячейку (1 этаж)";
+btn.disabled = true;
+renderTower();
+} else if (towerLevel > 0) {
+const win = towerBet * towerMults[towerLevel - 1];
+updateBalance(win);
+showToast(Победа! +${win.toFixed(0)} 🪙);
+towerActive = false;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Начать игру 🏰";
+renderTower();
+}
+}
+function clickTowerCell(r, c, cell) {
+if (!towerActive || r !== towerLevel) return;
+const btn = document.getElementById('tower-btn');
+if (c === towerBombs[r]) {
+// Попал на мину
+cell.classList.add('bomb');
+cell.innerText = "💣";
+towerActive = false;
+btn.disabled = false;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Начать игру 🏰";
+showToast("Взрыв! Вы проиграли");
+if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+} else {
+// Успех
+cell.classList.add('win');
+cell.innerText = "💎";
+towerLevel++;
+if(tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+if (towerLevel === 5) {
+const win = towerBet * towerMults[4];
+updateBalance(win);
+showToast(Башня пройдена! +${win.toFixed(0)} 🪙);
+towerActive = false;
+btn.disabled = false;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Начать игру 🏰";
+} else {
+btn.disabled = false;
+btn.classList.add('btn-cashout');
+btn.innerText = Забрать ${(towerBet * towerMults[towerLevel - 1]).toFixed(0)} 🪙;
+document.querySelectorAll('.tower-row').forEach((row, idx) => {
+row.classList.toggle('active-row', idx === towerLevel);
+});
+}
+}
+}
+// ================= 3. ЛОГИКА КОЛЕСА =================
+let wheelDeg = 0;
+let wheelSpinning = false;
+function spinWheel() {
+if (wheelSpinning) return;
+const bet = parseFloat(document.getElementById('wheel-bet').value);
+if (isNaN(bet) || bet < 10 || bet > balance) return showToast("Некорректная ставка!");
+updateBalance(-bet);
+wheelSpinning = true;
+const btn = document.getElementById('wheel-btn');
+btn.disabled = true;
+const randomExtra = Math.floor(Math.random() * 360);
+wheelDeg += 1800 + randomExtra; // 5 полных оборотов + случайный угол
+document.getElementById('wheel').style.transform = rotate(${wheelDeg}deg);
+setTimeout(() => {
+wheelSpinning = false;
+btn.disabled = false;
+// Вычисляем сектор под верхней стрелкой (0 градусов)
+const normalized = (360 - (wheelDeg % 360)) % 360;
+let mult = 0;
+if (normalized >= 90 && normalized < 180) mult = 1.5;
+else if (normalized >= 240 && normalized < 300) mult = 2.0;
+else if (normalized >= 330 && normalized < 360) mult = 5.0;
+if (mult > 0) {
+const win = bet * mult;
+updateBalance(win);
+showToast(Выпало x${mult}! Выигрыш: +${win.toFixed(0)} 🪙);
+if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+} else {
+showToast("Выпало 0x. Попробуйте еще!");
+if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+}
+}, 3100);
+}
+// ================= 4. ЛЕСТНИЦА С КАМНЯМИ =================
+// 6 ступеней по 5 плиток. На каждой ступени падает 2 камня.
+const stairsMults = [1.5, 2.3, 3.6, 5.8, 9.2, 15.0];
+let stairsActive = false;
+let stairsStep = 0;
+let stairsBet = 0;
+function renderStairs() {
+const grid = document.getElementById('stairs-grid');
+grid.innerHTML = '';
+for (let r = 0; r < 6; r++) {
+const row = document.createElement('div');
+row.className = 'stairs-row' + (stairsActive && r === stairsStep ? ' active-row' : '');
+for (let c = 0; c < 5; c++) {
+const step = document.createElement('div');
+step.className = 'stair-step';
+step.innerText = c === 2 ? x${stairsMults[r]} : '·';
+step.onclick = () => clickStair(r, c, row);
+row.appendChild(step);
+}
+grid.appendChild(row);
+}
+}
+renderStairs();
+function startOrCashoutStairs() {
+const btn = document.getElementById('st airs-btn');
+if (!stairsActive) {
+const bet = parseFloat(document.getElementById('stairs-bet').value);
+if (isNaN(bet) || bet < 10 || bet > balance) return showToast("Некорректная ставка!");
+updateBalance(-bet);
+stairsBet = bet;
+stairsActive = true;
+stairsStep = 0;
+btn.innerText = "Шагните на 1 ступень";
+btn.disabled = true;
+renderStairs();
+} else if (stairsStep > 0) {
+const win = stairsBet * stairsMults[stairsStep - 1];
+updateBalance(win);
+showToast(Вы забрали +${win.toFixed(0)} 🪙!);
+stairsActive = false;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Идти по лестнице 🪜";
+renderStairs();
+}
+}
+function clickStair(r, c, rowEl) {
+if (!stairsActive || r !== stairsStep) return;
+const btn = document.getElementById('stairs-btn');
+// Генерируем 2 случайных камня на этом ряду (из 5 позиций)
+let stones = [];
+while (stones.length < 2) {
+let rand = Math.floor(Math.random() * 5);
+if (!stones.includes(rand)) stones.push(rand);
+}
+const cells = rowEl.children;
+for (let i = 0; i < 5; i++) {
+if (stones.includes(i)) {
+cells[i].classList.add('stone');
+cells[i].innerText = '🪨';
+}
+}
+if (stones.includes(c)) {
+// Камень упал на игрока
+stairsActive = false;
+btn.disabled = false;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Идти по лестнице 🪜";
+showToast("Вас завалило камнем!");
+if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+} else {
+// Успешный шаг
+cells[c].classList.add('safe');
+cells[c].innerText = '🏃';
+stairsStep++;
+if(tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+if (stairsStep === 6) {
+const win = stairsBet * stairsMults[5];
+updateBalance(win);
+showToast(Вершина покорена! +${win.toFixed(0)} 🪙);
+stairsActive = false;
+btn.disabled = false;
+btn.classList.remove('btn-cashout');
+btn.innerText = "Идти по лестнице 🪜";
+} else {
+btn.disabled = false;
+btn.classList.add('btn-cashout');
+btn.innerText = Забрать ${(stairsBet * stairsMults[stairsStep - 1]).toFixed(0)} 🪙;
+document.querySelectorAll('.stairs-row').forEach((row, idx) => {
+row.classList.toggle('active-row', idx === stairsStep);
+});
+}
+}
+}
